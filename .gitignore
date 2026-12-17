@@ -1,0 +1,37 @@
+# 本机私有补充指令（跨端通用，不入库）
+LOCAL.md
+CLAUDE.local.md
+claude.local.md
+
+# Claude Code 会话产物：只放行 .claude/skills/
+.claude/*
+!.claude/skills/
+
+# Codex / Antigravity 项目级本地产物：只放行 .agents/skills/
+.agents/*
+!.agents/skills/
+
+# 密钥、证书与运行期环境变量严禁入库
+*.pem
+*.key
+*.p12
+*.mobileprovision
+.env
+.env.*
+!.env.example
+
+# Forge 本地运行期产物
+.forge/outputs/
+.forge/logs/
+.forge/artifact-cache/
+.forge/range-probe-cache.json
+.last-run-id
+
+# 依赖与构建缓存
+node_modules/
+target/
+.gradle/
+build/
+
+# 系统文件
+.DS_Store

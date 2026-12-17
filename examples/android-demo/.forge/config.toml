@@ -1,0 +1,39 @@
+# Forge 工程配置（Android / Gradle Demo）
+# 注意：顶层键（name / manager_url / token / tags）必须全部写在任何 [table] 头之前！
+
+name = "android-demo"
+manager_url = "https://forge.example.com"
+token = "fgp_replace_with_your_project_token"
+tags = ["linux", "android-docker"]
+
+[images.build]
+source = "registry"
+# 公开可用的标准 Gradle + JDK 17 镜像（内置 uid=1000 的 gradle 用户）；真实 Android 项目可替换为含 Android SDK 的团队镜像
+image = "gradle:8.11-jdk17"
+
+[[cache]]
+volume = "forge-cache-android-demo"
+mount = "/home/gradle/.gradle"
+
+[sync]
+exclude = [
+  ".git",
+  ".git/**",
+  "**/build/**",
+  ".gradle/**",
+  ".kotlin/**",
+  ".idea/**",
+  "local.properties",
+]
+
+[run]
+image = "build"
+user = "1000:1000"
+artifacts = ["app/build/libs/*.jar", "**/build/outputs/apk/**/*.apk"]
+
+# 工程级客户端前置钩子：提交构建前先在本地检测是否误入浅克隆，提前阻断隐蔽报错
+[[hooks]]
+on = "client"
+phase = "before"
+script = [["sh", ".forge/preflight.sh"]]
+timeout_secs = 30

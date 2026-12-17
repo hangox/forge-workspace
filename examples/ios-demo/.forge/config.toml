@@ -1,0 +1,114 @@
+# Forge 工程配置（iOS 双路线示范：iOS-on-Linux 优先 + macOS Native 兜底）
+# 注意：顶层键（name / manager_url / token）必须全部写在任何 [table] 头之前！
+
+name = "ios-demo"
+manager_url = "https://forge.example.com"
+token = "fgp_replace_with_your_project_token"
+
+[sync]
+max_materialized_bytes = "12GiB"
+exclude = [
+  ".git",
+  ".git/**",
+  "build/**",
+  "DerivedData/**",
+  "*.p12",
+  "*.mobileprovision",
+  "*.cer",
+  "*.key",
+  ".xcode.env.local",
+]
+
+# iOS-on-Linux 离线交叉工具链镜像占位（由团队按 Xcode SDK 合法授权自行构建并推入私有仓）
+[images.ios-linux]
+source = "registry"
+image = "registry.example.com/ios-cross-toolchain:xcode16-linux"
+
+# ── 路线 1：iOS-on-Linux（优先分流至高性价比 Linux 算力池，全离线容器）──
+
+[tasks.ios-sim-linux]
+tags = ["linux", "ios-linux"]
+image = "ios-linux"
+user = "1000:1000"
+network = "none"
+script = [
+  ["sh", ".forge/scripts/pods-preflight.sh"],
+  ["echo", "请在此替换为你的 Linux 交叉编译器模拟器构建命令（CODE_SIGNING_ALLOWED=NO）"],
+]
+artifacts = ["build/ios-sim/*.zip"]
+
+[tasks.ios-device-linux]
+tags = ["linux", "ios-linux"]
+image = "ios-linux"
+user = "1000:1000"
+network = "none"
+script = [
+  ["sh", ".forge/scripts/pods-preflight.sh"],
+  ["echo", "请在此替换为你的 Linux 交叉编译器 arm64 无签名 xcarchive 命令（CODE_SIGNING_ALLOWED=NO）"],
+]
+artifacts = ["build/ios-device/ForgeIosDemo.xcarchive.zip"]
+
+# ── 路线 2：macOS Native Runner（兜底与原生 xcodebuild 对照）──
+
+[tasks.ios-sim-macos]
+tags = ["macos", "ios-native"]
+script = [
+  ["mkdir", "-p", "build/ios-sim"],
+  [
+    "xcodebuild",
+    "-project", "ForgeIosDemo.xcodeproj",
+    "-scheme", "ForgeIosDemo",
+    "-configuration", "Debug",
+    "-sdk", "iphonesimulator",
+    "-derivedDataPath", "build/DerivedData-sim",
+    "CODE_SIGNING_ALLOWED=NO",
+    "build",
+  ],
+  [
+    "ditto", "-c", "-k", "--sequesterRsrc", "--keepParent",
+    "build/DerivedData-sim/Build/Products/Debug-iphonesimulator/ForgeIosDemo.app",
+    "build/ios-sim/ForgeIosDemo-sim.app.zip",
+  ],
+]
+artifacts = ["build/ios-sim/ForgeIosDemo-sim.app.zip"]
+
+[tasks.ios-device-macos]
+tags = ["macos", "ios-native"]
+script = [
+  ["mkdir", "-p", "build/ios-device"],
+  [
+    "xcodebuild",
+    "-project", "ForgeIosDemo.xcodeproj",
+    "-scheme", "ForgeIosDemo",
+    "-configuration", "Release",
+    "-sdk", "iphoneos",
+    "-archivePath", "build/ios-device/ForgeIosDemo.xcarchive",
+    "CODE_SIGNING_ALLOWED=NO",
+    "CODE_SIGNING_REQUIRED=NO",
+    "archive",
+  ],
+  [
+    "ditto", "-c", "-k", "--sequesterRsrc", "--keepParent",
+    "build/ios-device/ForgeIosDemo.xcarchive",
+    "build/ios-device/ForgeIosDemo.xcarchive.zip",
+  ],
+]
+artifacts = ["build/ios-device/ForgeIosDemo.xcarchive.zip"]
+
+[[tasks.ios-device-macos.hooks]]
+on = "runner"
+phase = "before"
+script = [["sh", ".forge/scripts/pods-preflight.sh"]]
+timeout_secs = 300
+
+# ── 本机签名导出钩子任务（密钥绝不离开开发者 Mac）──
+
+[tasks.export-ipa]
+tags = ["macos", "ios-native"]
+script = [["echo", "本地导出签名阶段已就绪"]]
+
+[[tasks.export-ipa.hooks]]
+on = "client"
+phase = "after"
+script = [["sh", ".forge/scripts/export-ipa.sh"]]
+timeout_secs = 600
