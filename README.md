@@ -205,4 +205,4 @@ node forge/scripts/check-agent-configs.ts --root .
 
 ## 开源协议
 
-计划采用 **Apache License 2.0** 协议作为开源模板发布（公开仓库前请在根目录补齐正式 `LICENSE` 文件）。
+本模板仓库采用 [Apache License 2.0](./LICENSE) 协议开源。

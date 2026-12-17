@@ -206,4 +206,4 @@ node forge/scripts/check-agent-configs.ts --root .
 
 ## License
 
-Intended for open-source template distribution under the **Apache License 2.0** (add the final `LICENSE` file prior to public publication).
+This template repository is licensed under the [Apache License 2.0](./LICENSE).
